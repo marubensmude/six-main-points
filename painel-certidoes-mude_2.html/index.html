@@ -283,40 +283,6 @@
 <body>
 
 <!-- ── LOGIN ── -->
-<div id="login-overlay">
-  <div class="login-box">
-    <div class="login-logo-wrap"><svg class="login-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Certidões Negativas · Mude Imóveis"><rect width="64" height="64" rx="14" fill="#0B0B0B"/><path d="M17 9h20l11 11v24H17z" fill="none" stroke="#C9A54C" stroke-width="4" stroke-linejoin="round"/><path d="M37 9v11h11" fill="none" stroke="#C9A54C" stroke-width="4" stroke-linejoin="round"/><path d="M23 25h12M23 33h16" stroke="#F5F1E6" stroke-width="3.5" stroke-linecap="round"/><circle cx="44" cy="45" r="13" fill="#C9A54C" stroke="#0B0B0B" stroke-width="3"/><path d="M37.5 45.5l4.5 4.5 8.5-9" fill="none" stroke="#0B0B0B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-
-    <div id="login-view">
-      <div class="login-title">Painel de Certidões Negativas</div>
-      <div class="login-sub">Acesso restrito — Mude Imóveis</div>
-      <div class="login-field">
-        <label>E-mail</label>
-        <input type="text" id="login-user" placeholder="Seu e-mail de acesso" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')doLogin()">
-      </div>
-      <div class="login-field">
-        <label>Senha</label>
-        <div class="pw-wrap">
-          <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')doLogin()">
-          <button type="button" class="pw-eye" onclick="togglePw('login-pass',this)" title="Mostrar senha">👁</button>
-        </div>
-      </div>
-      <button class="login-btn" onclick="doLogin()">Entrar</button>
-      <div class="login-error" id="login-error"></div>
-      <div class="login-link"><a href="#" onclick="showRecovery();return false;">Esqueci minha senha</a></div>
-    </div>
-
-    <div id="recovery-view" style="display:none">
-      <div class="login-title">Recuperar acesso</div>
-      <div class="login-sub" style="margin-top:10px;line-height:1.6">Por segurança, a redefinição de senha é feita pelo administrador do painel.<br>Solicite uma nova senha a Mário Rubens.</div>
-      <a class="login-btn" style="display:block;text-align:center;text-decoration:none;margin-top:18px;line-height:normal" href="mailto:mario@mudeimobiliaria.com.br?subject=Painel%20de%20Certid%C3%B5es%20-%20nova%20senha">Solicitar por e-mail</a>
-      <div class="login-link"><a href="#" onclick="showLoginView();return false;">← Voltar ao login</a></div>
-    </div>
-
-    <div class="login-footer">CRECI-MS 5710 · Mude Imóveis</div>
-  </div>
-</div>
-
 <div class="layout">
   <!-- ── SIDEBAR ── -->
   <aside class="sidebar">
@@ -445,59 +411,32 @@
 
 <script>
 /* ════════════════ CONTROLE DE ACESSO ════════════════ */
-/* Senhas protegidas: o arquivo guarda só a "impressão digital" (PBKDF2-SHA256) de cada senha, nunca a senha.
-   Para incluir um corretor ou trocar uma senha, gere a linha no arquivo "gerador-senha-certidoes.html"
-   (abra no seu computador, fora do GitHub) e cole aqui, substituindo a linha da pessoa. */
-const PBKDF2_ITER=210000;
-const USUARIOS={
-  'mario@imoveismude.com.br': { nome: 'Mário Rubens', salt: '1f35e94489466ec46ac6ddfdeeb11eae', hash: 'b41057e555a6d85a8bce00818e971ca5940ac2299e8d88679906ff5006eece0e' },
-  'paulomaioque@imoveismude.com.br': { nome: 'Paulo Maioque', salt: 'b1711dd4c09c7e9c603f8ad5156a5dfb', hash: '0a452eaf4b65a9e83c8a8e425857d6951636d1e3eeb6f5747864fa180851e5c2' },
-  'camila@imoveismude.com.br': { nome: 'Camila Siqueira', salt: '8531dba858f7c8c9fe5640d60ec085c5', hash: '73b5ef3f913f831a460fd87d502861ce6a9712548ad20e9dbbf67d0fed7065a7' },
-  'arari@imoveismude.com.br': { nome: 'Arari Leonardo', salt: '6868c0c51277ebfa65ac305a8d328307', hash: '708672f067ad2904dff92d8cfbb37141a9192ffff7baf304616652f5efd47d3b' },
-  'marcus@imoveismude.com.br': { nome: 'Marcus Luiz', salt: '38effc5e05b794395dc1959010f214f3', hash: '17e530df022782b1290190fa85ea1455cefd9e97ff941a782589b644050a6f9b' },
+/* O acesso é controlado pelo Cloudflare Access (login por código enviado ao e-mail).
+   Quem chega até aqui já está autenticado; o painel só descobre quem é para mostrar o nome. */
+const NOMES={
+  'mario@mudeimobiliaria.com.br': 'Mário Rubens',
+  'marcus@mudeimobiliaria.com.br': 'Marcus Luiz',
+  'jozafa@mudeimobiliaria.com.br': 'Jozafá',
+  'josafa@mudeimobiliaria.com.br': 'Josafá',
+  'paulomaioque@mudeimobiliaria.com.br': 'Paulo Maioque',
+  'camila@mudeimobiliaria.com.br': 'Camila Siqueira',
+  'ararileo@mudeimobiliaria.com.br': 'Arari Leonardo',
 };
-function hexToBuf(h){ const a=new Uint8Array(h.length/2); for(let i=0;i<a.length;i++) a[i]=parseInt(h.substr(i*2,2),16); return a; }
-async function hashSenha(pw,saltHex){
-  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
-  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:hexToBuf(saltHex),iterations:PBKDF2_ITER},key,256);
-  return Array.from(new Uint8Array(bits)).map(b=>b.toString(16).padStart(2,'0')).join('');
+async function identificarUsuario(){
+  try{
+    const r=await fetch('/cdn-cgi/access/get-identity',{credentials:'same-origin',cache:'no-store'});
+    if(r.ok){ const j=await r.json(); if(j&&j.email) return String(j.email).trim().toLowerCase(); }
+  }catch(e){}
+  return 'equipe';
 }
-async function senhaConfere(u,p){ const r=USUARIOS[u]; if(!r||!p) return false;
-  try{ return (await hashSenha(p,r.salt))===r.hash; }catch(e){ return false; } }
-/* limpa senhas antigas que o recurso de recuperação gravava no aparelho */
-try{ localStorage.removeItem('mude_cert_pw_overrides'); }catch(e){}
+function doLogout(){ window.location.href='/cdn-cgi/access/logout'; }
+function capitalize(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
 
-const SESSION_KEY='mude_certidoes_user';
 const STATE_KEY='mude_cert_state_v2';
 const CLIENTS_KEY='mude_cert_clients_v2';
 const THEME_KEY='mude_cert_theme';
 
-async function doLogin(){
-  const u=(document.getElementById('login-user').value||'').trim().toLowerCase();
-  const p=(document.getElementById('login-pass').value||'').trim();
-  const err=document.getElementById('login-error'); err.textContent='Verificando…';
-  if(await senhaConfere(u,p)){
-    err.textContent='';
-    try{ localStorage.setItem(SESSION_KEY,u);}catch(e){}
-    startApp(u);
-  } else {
-    err.textContent='E-mail ou senha inválidos.';
-  }
-}
-function doLogout(){ try{localStorage.removeItem(SESSION_KEY);}catch(e){} location.reload(); }
-function capitalize(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
-function checkSession(){ try{return localStorage.getItem(SESSION_KEY);}catch(e){return null;} }
 
-/* ── mostrar/ocultar senha ── */
-function togglePw(id,btn){ const el=document.getElementById(id); if(!el) return;
-  const show = el.type==='password'; el.type = show?'text':'password';
-  btn.textContent = show?'🙈':'👁'; btn.title = show?'Ocultar senha':'Mostrar senha'; }
-
-/* ── esqueci minha senha: redefinição feita pelo administrador ── */
-function showRecovery(){ document.getElementById('login-view').style.display='none';
-  document.getElementById('recovery-view').style.display='block'; }
-function showLoginView(){ document.getElementById('recovery-view').style.display='none';
-  document.getElementById('login-view').style.display='block'; document.getElementById('login-error').textContent=''; }
 
 /* ════════════════ BIBLIOTECA DE CERTIDÕES ════════════════ */
 // sev: severidade quando "consta" — usada só nos cards de imóvel com menu detalhado.
@@ -682,8 +621,7 @@ function card(key){ if(!state.cards[key]) state.cards[key]={result:'',validade:'
 
 /* ════════════════ APP ════════════════ */
 function startApp(user){
-  corretor = (USUARIOS[user]&&USUARIOS[user].nome) || capitalize(user);
-  document.getElementById('login-overlay').style.display='none';
+  corretor = NOMES[user] || capitalize(user.split('@')[0]);
   document.getElementById('user-name').textContent = corretor;
   // theme
   let th='dark'; try{ th=localStorage.getItem(THEME_KEY)||'dark'; }catch(e){}
@@ -1089,7 +1027,7 @@ function flash(msg){ const d=document.createElement('div'); d.textContent=msg;
 
 /* ════════════════ INIT ════════════════ */
 /* Acesso protegido pelo Cloudflare Access (login por e-mail). Sem senha própria. */
-(function(){ startApp('equipe'); })();
+identificarUsuario().then(startApp);
 </script>
 <a id="mudeVoltarMenu" href="https://marubensmude.github.io/mude-sistemas/" style="position:fixed;left:14px;bottom:14px;z-index:9999;background:#0B0B0B;color:#E2B024;border:1px solid #CCA427;border-radius:10px;padding:9px 14px;font:600 13px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)">&larr; Menu</a>
 </body>
